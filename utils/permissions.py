@@ -7,20 +7,21 @@ ROLE_PERMISSIONS = {
         "create_employee",
         "update_employee",
         "delete_employee",
+        "employees_list",
         "create_contract",
         "update_contract",
-        "update_event"
+        "update_event_support"
     },
     "SALES": {
         "create_client",
-        "update_client",
-        "update_contract",
-        "contracts_list",
+        "update_self_client",
+        "update_self_contract",
+        "self_contracts_list",
         "create_event"
     },
     "SUPPORT": {
-        "events_list",
-        "update_event"
+        "self_events_list",
+        "update_self_event"
     },
 }
 

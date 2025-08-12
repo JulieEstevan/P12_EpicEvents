@@ -1,7 +1,7 @@
 import typer
 from rich import print
 from rich.prompt import Prompt
-from commands import general, management, sales
+from commands import general, management, sales, support
 from utils import token, permissions
 
 app = typer.Typer()
@@ -71,7 +71,7 @@ def delete_employee():
 @app.command()
 def display_employees():
     """Display all employees."""
-    if not permissions.has_permission("view_employees"):
+    if not permissions.has_permission("employees_list"):
         print("[red]You do not have permission to view employees.[/red]")
         raise typer.Exit()
     management.ManagementCommand.display_employees()
@@ -92,6 +92,14 @@ def update_contract():
         raise typer.Exit()
     management.ManagementCommand.update_contract()
 
+@app.command()
+def update_event_support():
+    """Update an existing event."""
+    if not permissions.has_permission("update_event_support"):
+        print("[red]You do not have permission to update an event.[/red]")
+        raise typer.Exit()
+    management.ManagementCommand.update_event()
+
 # ------ SALES COMMANDS -------
 @app.command()
 def create_client():
@@ -100,6 +108,55 @@ def create_client():
         print("[red]You do not have permission to create a client.[/red]")
         raise typer.Exit()
     sales.SalesCommand.create_client()
+
+@app.command()
+def update_self_client():
+    """Update an existing client linked to current user."""
+    if not permissions.has_permission("update_self_client"):
+        print("[red]You do not have permission to update a client.[/red]")
+        raise typer.Exit()
+    sales.SalesCommand.update_client()
+
+@app.command()
+def display_self_contracts():
+    """Display contracts for current user."""
+    if not permissions.has_permission("self_contracts_list"):
+        print("[red]You do not have permission to view contracts.[/red]")
+        raise typer.Exit()
+    sales.SalesCommand.display_contracts_list()
+
+@app.command()
+def update_self_contract():
+    """Update an existing contract linked to current user."""
+    if not permissions.has_permission("update_self_contract"):
+        print("[red]You do not have permission to update a contract.[/red]")
+        raise typer.Exit()
+    sales.SalesCommand.update_contract()
+
+@app.command()
+def create_event():
+    """Create a new event linked to a client of current user."""
+    if not permissions.has_permission("create_event"):
+        print("[red]You do not have permission to create an event.[/red]")
+        raise typer.Exit()
+    sales.SalesCommand.create_event()
+
+# ------ SUPPORT COMMANDS -------
+@app.command()
+def display_self_events():
+    """Display events linked to current user."""
+    if not permissions.has_permission("self_events_list"):
+        print("[red]You do not have permission to view events.[/red]")
+        raise typer.Exit()
+    support.SupportCommand.display_events_list()
+
+@app.command()
+def update_self_event():
+    """Update an existing event linked to current user."""
+    if not permissions.has_permission("update_self_event"):
+        print("[red]You do not have permission to update an event.[/red]")
+        raise typer.Exit()
+    support.SupportCommand.update_event()
 
 if __name__ == "__main__":
     app()

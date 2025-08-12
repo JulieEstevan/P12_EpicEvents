@@ -28,6 +28,8 @@ class SalesCommand:
         db = next(get_db())
 
         console.print(Panel("Create a New Client", title="Sales Command", box=box.ROUNDED))
+
+        # Get current user and sales contact ID
         current_user = get_current_user()
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
@@ -35,6 +37,9 @@ class SalesCommand:
         current_sales_employee = db.query(User).filter(User.email == current_user['email']).first()
         sales_contact_id = current_sales_employee.user_id
         print(f"Current Sales Contact ID: {sales_contact_id}")
+
+        # Prompt for client details
+        console.print("[bold yellow]Enter Client Details:[/bold yellow]")
         name = prompt_required_input("Client Name", validate_string_length, "name", 100)
         email = prompt_required_input("Email", validate_email, "email", 120)
         phone = prompt_required_input("Phone", validate_phone_number, "phone", 20)
@@ -54,6 +59,210 @@ class SalesCommand:
             db.add(new_client)
             db.commit()
             console.print(f"[green]Client {name} created successfully![/green]")
+        except IntegrityError as e:
+            db.rollback()
+            console.print(f"[red]Error:[/red] {e.orig}")
+
+    def update_client():
+        """Update an existing client linked to current user."""
+        db = next(get_db())
+
+        console.print(Panel("Update an Existing Client", title="Sales Command", box=box.ROUNDED))
+
+        # Get current user and sales contact ID
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        current_sales_employee = db.query(User).filter(User.email == current_user['email']).first()
+        sales_contact_id = current_sales_employee.user_id
+        print(f"Current Sales Contact ID: {sales_contact_id}")
+
+        # Prompt for client ID
+        client_id = Prompt.ask("Enter Client ID to update")
+        client = db.query(Client).filter(Client.client_id == client_id, Client.sales_contact_id == sales_contact_id).first()
+        if not client:
+            console.print(f"[red]Error:[/red] Client with ID {client_id} not found or you do not have permission to update it.")
+            return
+        print(f"Updating client: {client.full_name}")
+
+        # Prompt for client details
+        console.print("[bold yellow]Enter New Client Details (leave blank to keep current):[/bold yellow]")
+        name = Prompt.ask("Client Name", default=client.full_name)
+        email = Prompt.ask("Email", default=client.email)
+        phone = Prompt.ask("Phone", default=client.phone)
+        company_name = Prompt.ask("Company Name", default=client.company_name)
+
+        # Update client instance
+        client.full_name = name.strip().title()
+        client.email = email.strip().lower()
+        client.phone = phone
+        client.company_name = company_name
+
+        # Save to database
+        try:
+            db.commit()
+            console.print(f"[green]Client {client.full_name} updated successfully![/green]")
+        except IntegrityError as e:
+            db.rollback()
+            console.print(f"[red]Error:[/red] {e.orig}")
+    
+    def display_contracts_list():
+        """Display contracts linked to the current user."""
+        db = next(get_db())
+
+        console.print(Panel("Contracts List", title="Sales Command", box=box.ROUNDED))
+
+        # Get current user and sales contact ID
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        current_sales_employee = db.query(User).filter(User.email == current_user['email']).first()
+        sales_contact_id = current_sales_employee.user_id
+        print(f"Current Sales Contact ID: {sales_contact_id}")
+
+        # Query contracts for the current sales contact
+        contracts = db.query(Contract).filter(Contract.sales_contact_id == sales_contact_id).all()
+        if not contracts:
+            console.print("[yellow]No contracts found for the current user.[/yellow]")
+            return
+
+        # Create a table to display contracts
+        console.print("[bold green]Contracts List:[/bold green]")
+        table = Table(title="Contracts", box=box.ROUNDED)
+        table.add_column("Contract ID", justify="center")
+        table.add_column("Client Name", justify="left")
+        table.add_column("Total amount", justify="right")
+        table.add_column("Remaining amount", justify="right")
+        table.add_column("Created At", justify="center")
+        table.add_column("Status", justify="center")
+
+        # Populate the table with contract data
+        for contract in contracts:
+            client = db.query(Client).filter(Client.client_id == contract.client_id).first()
+            if client:
+                table.add_row(
+                    str(contract.contract_id),
+                    client.full_name,
+                    f"${contract.total_amount:,.2f}",
+                    f"${contract.remaining_amount:,.2f}",
+                    contract.date_created.strftime("%Y-%m-%d %H:%M:%S"),
+                    "Signed" if contract.is_signed else "Unsigned"
+                )
+            else:
+                print(f"[red]Error:[/red] No client found for contract ID {contract.contract_id}.")
+        
+        console.print(table)
+    
+    def update_contract():
+        """Update an existing contract linked to current user."""
+        db = next(get_db())
+
+        console.print(Panel("Update an Existing Contract", title="Sales Command", box=box.ROUNDED))
+
+        # Get current user and sales contact ID
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        current_sales_employee = db.query(User).filter(User.email == current_user['email']).first()
+        sales_contact_id = current_sales_employee.user_id
+        print(f"Current Sales Contact ID: {sales_contact_id}")
+
+        # Prompt for contract ID
+        contract_id = Prompt.ask("Enter Contract ID to update")
+        contract = db.query(Contract).filter(Contract.contract_id == contract_id, Contract.sales_contact_id == sales_contact_id).first()
+        if not contract:
+            console.print(f"[red]Error:[/red] Contract with ID {contract_id} not found or you do not have permission to update it.")
+            return
+        print(f"Updating contract for client: {contract.client.full_name}")
+
+        # Prompt for contract details
+        console.print("[bold yellow]Enter New Contract Details (leave blank to keep current):[/bold yellow]")
+        total_amount = Prompt.ask("Total Amount", default=str(contract.total_amount))
+        remaining_amount = Prompt.ask("Remaining Amount", default=str(contract.remaining_amount))
+        if float(remaining_amount) > float(total_amount):
+            console.print("[red]Error:[/red] Remaining amount cannot be greater than total amount.")
+            return
+        is_signed = Prompt.ask("Is the contract signed? (yes/no)", choices=["yes", "no"]).strip().lower()
+        is_signed = True if is_signed == "yes" else False
+
+        # Update contract instance
+        contract.total_amount = total_amount
+        contract.remaining_amount = remaining_amount
+        contract.is_signed = is_signed
+
+        # Save to database
+        try:
+            db.commit()
+            console.print(f"[green]Contract {contract.contract_id} updated successfully![/green]")
+        except IntegrityError as e:
+            db.rollback()
+            console.print(f"[red]Error:[/red] {e.orig}")
+    
+    def create_event():
+        """Create a new event linked to a client of the current user."""
+        db = next(get_db())
+
+        console.print(Panel("Create a New Event", title="Sales Command", box=box.ROUNDED))
+
+        # Get current user and sales contact ID
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        current_sales_employee = db.query(User).filter(User.email == current_user['email']).first()
+        sales_contact_id = current_sales_employee.user_id
+        print(f"Current Sales Contact ID: {sales_contact_id}")
+
+        # Prompt for client ID
+        client_id = Prompt.ask("Client ID")
+        client = db.query(Client).filter(Client.client_id == client_id, Client.sales_contact_id == sales_contact_id).first()
+        if not client:
+            console.print(f"[red]Error:[/red] Client with ID {client_id} not found or you do not have permission to create an event for it.")
+            return
+        print(f"Creating event for client: {client.full_name}")
+
+        # Prompt for event details
+        event_name = prompt_required_input("Event Name", validate_string_length, "event_name", 100)
+        event_start_date = Prompt.ask("Event Start Date (YYYY-MM-DD)")
+        event_end_date = Prompt.ask("Event End Date (YYYY-MM-DD)")
+        location = prompt_required_input("Location", validate_string_length, "location", 200)
+        attendees_count = prompt_required_input("Attendees Count", validate_positive_integer, "attendees_count", 0)
+        notes = Prompt.ask("Notes", default="")
+        if len(notes) > 1000:
+            console.print("[red]Error:[/red] Notes cannot exceed 1000 characters.")
+            return
+        contract = db.query(Contract).filter(Contract.client_id == client.client_id).first()
+        if not contract:
+            console.print(f"[red]Error:[/red] No contract found for client {client.full_name}.")
+            return
+        support_contact_id = Prompt.ask("Support Contact ID")
+        support_contact = db.query(User).filter(User.user_id == support_contact_id).first()
+        if not support_contact:
+            console.print(f"[red]Error:[/red] No support contact found with ID {support_contact_id}.")
+            return
+        print(f"Support Contact: {support_contact.first_name} {support_contact.last_name}")
+
+        # Create event instance
+        new_event = Event(
+            event_name=event_name.strip(),
+            event_start_date=event_start_date,
+            event_end_date=event_end_date,
+            location=location.strip(),
+            attendees_count=attendees_count,
+            notes=notes.strip(),
+            client_id=client.client_id,
+            contract_id=contract.contract_id,
+            support_contact_id=support_contact.user_id
+        )
+
+        # Save to database
+        try:
+            db.add(new_event)
+            db.commit()
+            console.print(f"[green]Event '{event_name}' created successfully for client {client.full_name}![/green]")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
