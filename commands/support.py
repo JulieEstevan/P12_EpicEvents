@@ -4,20 +4,15 @@ from rich.panel import Panel
 from rich.table import Table
 from rich import box
 from sqlalchemy.exc import IntegrityError
+import sentry_sdk
 
-from commands.general import prompt_required_input, get_current_user
 from models.user import User
 from models.client import Client
 from models.contract import Contract
 from models.event import Event
 from database.database import get_db
-from utils.validators import (
-    validate_email,
-    validate_string_length,
-    validate_phone_number,
-    validate_positive_amount,
-    validate_positive_integer
-)
+from utils.token import get_current_user
+from utils.validators import validate_positive_integer, prompt_required_input
 
 
 console = Console()
@@ -35,11 +30,10 @@ class SupportCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        current_support_employee = db.query(User).filter(User.email == current_user['email']).first()
-        support_contact_id = current_support_employee.user_id
+        
 
         # Query events linked to the support contact
-        events = db.query(Event).filter(Event.support_contact_id == support_contact_id).all()
+        events = db.query(Event).filter(Event.support_contact_id == current_user.user_id).all()
         if not events:
             console.print("[yellow]No events found for the current user.[/yellow]")
             return
@@ -75,12 +69,11 @@ class SupportCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        support_contact = db.query(User).filter(User.email == current_user['email']).first()
-        support_contact_id = support_contact.user_id
+        
 
         # Prompt for event ID to update
         event_id = prompt_required_input("Event ID", validate_positive_integer, "event_id", 0)
-        event = db.query(Event).filter(Event.event_id == event_id, Event.support_contact_id == support_contact_id).first()
+        event = db.query(Event).filter(Event.event_id == event_id, Event.support_contact_id == current_user.user_id).first()
         if not event:
             console.print(f"[red]Error:[/red] No event found with ID {event_id} linked to the current user.")
             return
@@ -96,6 +89,22 @@ class SupportCommand:
         if attendees_count < 0:
             console.print("[red]Error:[/red] Attendees count cannot be negative.")
             return
+        notes = Prompt.ask("Notes", default=event.notes)
+        client_id = Prompt.ask("Client ID", default=event.client_id)
+        client = db.query(Client).filter(Client.client_id == client_id)
+        if not client:
+            console.print(f"[red]Error:[/red] No client found with ID {client_id}.")
+            return
+        contract_id = Prompt.ask("Contract ID", default=event.contract_id)
+        contract = db.query(Contract).filter(Contract.contract_id == contract_id)
+        if not contract:
+            console.print(f"[red]Error:[/red] No contract found with ID {contract_id}.")
+            return
+        support_contact_id = Prompt.ask("Support Contact ID", default=event.support_contact_id)
+        support_contact = db.query(User).filter(User.user_id == support_contact_id).first()
+        if not support_contact:
+            console.print(f"[red]Error:[/red] No support contact found with ID {support_contact_id}.")
+            return
 
         # Update event instance
         event.event_name = event_name
@@ -103,11 +112,16 @@ class SupportCommand:
         event.event_end_date = event_end_date
         event.location = location
         event.attendees_count = attendees_count
+        event.notes = notes
+        event.client_id = client_id
+        event.contract_id = contract_id
+        event.support_contact_id = support_contact_id
 
         # Save to database
         try:
             db.commit()
             console.print(f"[green]Event '{event.event_name}' updated successfully![/green]")
+            sentry_sdk.capture_message(f"Event '{event.event_name}' updated by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")

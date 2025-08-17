@@ -5,14 +5,16 @@ from rich.table import Table
 from rich import box
 from sqlalchemy.exc import IntegrityError
 from getpass_asterisk.getpass_asterisk import getpass_asterisk as getpass
+import sentry_sdk
 
-from commands.general import prompt_required_input
 from models.user import User, UserRole
 from models.client import Client
 from models.contract import Contract
 from models.event import Event
 from database.database import get_db
+from utils.token import get_current_user
 from utils.validators import (
+    prompt_required_input,
     validate_email,
     validate_string_length,
     validate_phone_number,
@@ -27,6 +29,12 @@ console = Console()
 class ManagementCommand:
     def create_employee():
         """Create a new employee."""
+        db = next(get_db())
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+
         console.print(Panel("Create a New Employee", title="Management Command", box=box.ROUNDED))
 
         # Prompt for employee details
@@ -58,11 +66,11 @@ class ManagementCommand:
         new_user.set_password(password)
 
         # Save to database
-        db = next(get_db())
         try:
             db.add(new_user)
             db.commit()
             console.print(f"[green]Employee {first_name} {last_name} created successfully![/green]")
+            sentry_sdk.capture_message(f"New employee {first_name} {last_name} created by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
@@ -70,15 +78,19 @@ class ManagementCommand:
     def update_employee():
         """Update an existing employee."""
         db = next(get_db())
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return    
 
         console.print(Panel("Update Employee", title="Management Command", box=box.ROUNDED))
 
         # Prompt for employee email to update
         console.print("[bold yellow]Enter Employee Email to Update:[/bold yellow]")
-        email = prompt_required_input("Email of the employee to update", validate_email, "email", 120)
-        user = db.query(User).filter(User.email == email).first()
+        id = prompt_required_input("Employee ID", validate_positive_integer, "employee_id", 0)
+        user = db.query(User).filter(User.user_id == id).first()
         if not user:
-            console.print(f"[red]Error:[/red] No employee found with email {email}.")
+            console.print(f"[red]Error:[/red] No employee found with ID {id}.")
             return
         console.print(f"Updating employee: {user.first_name} {user.last_name}")
 
@@ -86,6 +98,7 @@ class ManagementCommand:
         console.print("[bold yellow]Enter New Details (leave blank to keep current):[/bold yellow]")
         first_name = Prompt.ask("[bold yellow]First Name[/bold yellow]", default=user.first_name)
         last_name = Prompt.ask("[bold yellow]Last Name[/bold yellow]", default=user.last_name)
+        email = Prompt.ask("[bold yellow]Email[/bold yellow]", default=user.email).strip().lower()
         phone = Prompt.ask("[bold yellow]Phone[/bold yellow]", default=user.phone)
         role = Prompt.ask(
             "[bold yellow]Role[/bold yellow] (SALES, SUPPORT, MANAGEMENT)",
@@ -97,12 +110,14 @@ class ManagementCommand:
         user.first_name = first_name
         user.last_name = last_name
         user.phone = phone
+        user.email = email
         user.role = UserRole(role)
 
         # Save to database
         try:
             db.commit()
             console.print(f"[green]Employee {user.first_name} {user.last_name} updated successfully![/green]")
+            sentry_sdk.capture_message(f"Employee {user.first_name} {user.last_name} updated by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
@@ -110,14 +125,20 @@ class ManagementCommand:
     def delete_employee():
         """Delete an existing employee."""
         db = next(get_db())
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        
+
         console.print(Panel("Delete Employee", title="Management Command", box=box.ROUNDED))
 
         # Prompt for employee email to delete
         console.print("[bold yellow]Enter Employee Email to Delete:[/bold yellow]")
-        email = prompt_required_input("Email of the employee to delete", validate_email, "email", 120)
-        user = db.query(User).filter(User.email == email).first()
+        id = prompt_required_input("Employee ID", validate_positive_integer, "employee_id", 0)
+        user = db.query(User).filter(User.user_id == id).first()
         if not user:
-            console.print(f"[red]Error:[/red] No employee found with email {email}.")
+            console.print(f"[red]Error:[/red] No employee found with ID {id}.")
             return
         console.print(f"Deleting employee: {user.first_name} {user.last_name}")
 
@@ -128,6 +149,7 @@ class ManagementCommand:
             db.delete(user)
             db.commit()
             console.print(f"[green]Employee {user.first_name} {user.last_name} deleted successfully![/green]")
+            sentry_sdk.capture_message(f"Employee {user.first_name} {user.last_name} deleted by {current_user.first_name} {current_user.last_name}")
         else:
             console.print("[yellow]Deletion cancelled.[/yellow]")
     
@@ -166,6 +188,12 @@ class ManagementCommand:
     def create_contract():
         """Create a new contract."""
         db = next(get_db())
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        
+
         console.print(Panel("Create a New Contract", title="Management Command", box=box.ROUNDED))
 
         # Prompt for client ID
@@ -208,6 +236,7 @@ class ManagementCommand:
         try:
             db.commit()
             console.print(f"[green]Contract created successfully for client {client.full_name}![/green]")
+            sentry_sdk.capture_message(f"New contract (ID : {new_contract.contract_id}) for client {client.full_name} created by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
@@ -215,6 +244,12 @@ class ManagementCommand:
     def update_contract():
         """Update an existing contract."""
         db = next(get_db())
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        
+
         console.print(Panel("Update Contract", title="Management Command", box=box.ROUNDED))
 
         # Prompt for contract ID to update
@@ -228,31 +263,67 @@ class ManagementCommand:
         # Prompt for new contract details
         console.print("[bold yellow]Enter New Contract Details (leave blank to keep current):[/bold yellow]")
         total_amount = Prompt.ask("[bold yellow]Total Amount[/bold yellow]", default=contract.total_amount)
-        validate_positive_amount(total_amount, "total_amount", 0)
         remaining_amount = Prompt.ask("[bold yellow]Remaining Amount[/bold yellow]", default=contract.remaining_amount)
-        validate_positive_amount(remaining_amount, "remaining_amount", 0)
         if int(remaining_amount) > total_amount:
             console.print("[red]Error:[/red] Remaining amount cannot be greater than total amount.")
             return
         is_signed = Prompt.ask("Is the contract signed? (yes/no)", choices=["yes", "no"]).strip().lower()
         is_signed = True if is_signed == "yes" else False
+        client_id = Prompt.ask("[bold yellow]Client ID[/bold yellow]", default=contract.client_id)
+        client = db.query(Client).filter(Client.client_id == client_id).first()
+        if not client:
+            console.print(f"[red]Error:[/red] No client found with ID {client_id}.")
+            return
+        sales_contact_id = Prompt.ask("[bold yellow]Sales Contact ID[/bold yellow]", default=contract.sales_contact_id)
+        sales_contact = db.query(User).filter(User.user_id == sales_contact_id).first()
+        if not sales_contact:
+            console.print(f"[red]Error:[/red] No sales contact found with ID {sales_contact_id}.")
+            return
 
         # Update contract instance
         contract.total_amount = total_amount
         contract.remaining_amount = remaining_amount
         contract.is_signed = is_signed
+        contract.client_id = client.client_id
+        contract.sales_contact_id = sales_contact.user_id
 
         # Save to database
         try:
             db.commit()
-            console.print(f"[green]Contract {contract.contract_id} updated successfully![/green]")
+            console.print(f"[green]Contract {contract.contract_id} for client {client.full_name} updated successfully![/green]")
+            sentry_sdk.capture_message(f"Contract (ID : {contract.contract_id}) for client {client.full_name} updated by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
     
+    def display_events_with_no_support():
+        """Display events that do not have a support contact assigned."""
+        db = next(get_db())
+        console.print(Panel("Events Without Support Contact", title="Management Command", box=box.ROUNDED))
+
+        # Query events without support contact
+        events = db.query(Event).filter(Event.support_contact_id.is_(None)).all()
+        if not events:
+            console.print("[red]No events found without a support contact.[/red]")
+            return
+
+        # Create a table to display events
+        table = Table(title="Events Without Support Contact", box=box.ROUNDED)
+        table.add_column("Event ID", justify="left")
+        table.add_column("Event Name", justify="left")
+        table.add_column("Client Name", justify="left")
+        table.add_column("Start Date", justify="left")
+        table.add_column("End Date", justify="left")
+
     def update_event():
         """Update the support contact for an event."""
         db = next(get_db())
+        current_user = get_current_user()
+        if not current_user:
+            console.print("[red]Error:[/red] No user is currently logged in.")
+            return
+        
+
         console.print(Panel("Update Event", title="Management Command", box=box.ROUNDED))
 
         # Prompt for event ID to update
@@ -278,6 +349,7 @@ class ManagementCommand:
         try:
             db.commit()
             console.print(f"[green]Event {event.event_name} updated successfully![/green]")
+            sentry_sdk.capture_message(f"Event {event.event_name} updated by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")

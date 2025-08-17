@@ -1,6 +1,7 @@
 import os
 from dotenv import load_dotenv
 from pathlib import Path
+import sentry_sdk
 
 
 # Define the path to the .env file and token file
@@ -28,17 +29,19 @@ if not DATABASE_URL:
 
 # Sentry
 SENTRY_DSN: str = os.getenv("SENTRY_DSN")
-if not SENTRY_DSN:
-    raise ValueError(
-        "The SENTRY_DSN environment variable is not defined."
-        "Please check your settings and .env file."
-    )
-SENTRY_ENVIRONMENT: str = os.getenv("SENTRY_ENVIRONMENT", "production")
-if not SENTRY_ENVIRONMENT:
-    raise ValueError(
-        "The SENTRY_ENVIRONMENT environment variable is not defined."
-        "Please check your settings and .env file."
-    )
+
+def init_sentry():
+    """Initialize Sentry for error tracking."""
+    if SENTRY_DSN:
+        sentry_sdk.init(
+            dsn=SENTRY_DSN,
+            debug=False,
+            traces_sample_rate=1.0,
+            environment=os.getenv("SENTRY_ENVIRONMENT", "production"),
+            send_default_pii=True
+        )
+    else:
+        print("SENTRY_DSN is not set. Sentry will not be initialized.")
 
 # Token
 TOKEN_FILE = Path(token_path).expanduser()

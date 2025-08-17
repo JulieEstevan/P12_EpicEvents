@@ -1,6 +1,7 @@
+import sentry_sdk
 from rich.console import Console
 from models.user import UserRole
-from commands.general import get_current_user
+from utils.token import get_current_user, is_logged_in
 
 ROLE_PERMISSIONS = {
     "MANAGEMENT": {
@@ -10,6 +11,7 @@ ROLE_PERMISSIONS = {
         "employees_list",
         "create_contract",
         "update_contract",
+        "events_with_no_support_list",
         "update_event_support"
     },
     "SALES": {
@@ -33,7 +35,7 @@ def get_user_role() -> UserRole:
     if not user:
         console.print("[red]Error:[/red] No user is currently logged in.")
         return None
-    role = UserRole(user['role'])
+    role = UserRole(user.role)
     console.print(f"[bold yellow]Current user role:[/bold yellow] {role.value}")
     return role
 
@@ -44,8 +46,18 @@ def has_permission(permission: str) -> bool:
         return False
     permissions = ROLE_PERMISSIONS.get(role.value, set())
     if permission in permissions:
-        console.print(f"[green]Permission granted:[/green] {permission}")
         return True
     else:
-        console.print(f"[red]Permission denied:[/red] {permission}")
         return False
+
+def check_permission_and_login(permission: str):
+    """Check if the user is logged in and has the required permission."""
+    if not is_logged_in():
+        console.print("[red]You are not logged in. Please log in first.[/red]")
+        sentry_sdk.capture_message("User not logged in", level="warning")
+        return False
+    if not has_permission(permission):
+        console.print(f"[red]You do not have permission to perform this action[/red]: {permission}.")
+        sentry_sdk.capture_message(f"Permission denied for action: {permission}", level="warning")
+        return False
+    return True

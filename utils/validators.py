@@ -1,5 +1,20 @@
 import re
+from rich.console import Console
+from rich.prompt import Prompt
 
+
+console = Console()
+
+def prompt_required_input(prompt_message, validators, field_name, max_length) -> str:
+    """Prompt the user for input and validate that it is not empty."""
+    while True:
+        user_input = Prompt.ask(f"[bold yellow]{prompt_message}[/bold yellow]").strip()
+        try:
+            validators(user_input, field_name, max_length)
+            return user_input
+        except ValueError as e:
+                console.print(f"[red]Error:[/red] {e}")
+                continue
 
 def validate_email(address, field_name="email", max_length=120):
     if not re.match(r"[^@]+@[^@]+\.[^@]+", address):

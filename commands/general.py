@@ -10,21 +10,10 @@ from models.user import User
 from models.client import Client
 from models.contract import Contract
 from models.event import Event
-from utils.token import create_token, clear_token, load_token, decode_token
+from utils.token import create_token, clear_token
 
 
 console = Console()
-
-def prompt_required_input(prompt_message, validators, field_name, max_length) -> str:
-    """Prompt the user for input and validate that it is not empty."""
-    while True:
-        user_input = Prompt.ask(f"[bold yellow]{prompt_message}[/bold yellow]").strip()
-        try:
-            validators(user_input, field_name, max_length)
-            return user_input
-        except ValueError as e:
-                console.print(f"[red]Error:[/red] {e}")
-                continue
 
 def log_in() -> None:
     """Log in an existing user."""
@@ -46,12 +35,6 @@ def log_out() -> None:
     clear_token()
     console.print("[green]You have been logged out successfully.[/green]")
 
-def get_current_user() -> dict:
-    """Get the current user from the token."""
-    token = load_token()
-    user = decode_token(token)
-    return user
-
 def display_clients_list():
     """Display the list of clients."""
     db = next(get_db())
@@ -62,12 +45,20 @@ def display_clients_list():
         return
     
     table = Table(title="Clients List", box=box.ROUNDED)
-    table.add_column("ID", style="cyan", no_wrap=True)
+    table.add_column("ID", style="blue", no_wrap=True)
     table.add_column("Name", style="magenta")
-    table.add_column("Email", style="green")
+    table.add_column("Company name", style="magenta")
+    table.add_column("Contact", style="purple")
+    table.add_column("Sales contact", style="cyan")
+    table.add_column("First contact", style="bright_blue")
+    table.add_column("Last contact", style="bright_blue")
     
     for client in clients:
-        table.add_row(str(client.id), client.name, client.email)
+        sales_contact = db.query(User).filter(User.user_id == client.sales_contact_id).first()
+        table.add_row(
+            str(client.client_id), client.full_name, client.company_name,
+            (f"{client.email}, {client.phone}"), (f"{sales_contact.first_name} {sales_contact.last_name}"),
+            client.first_contact.strftime("%Y-%m-%d %H:%M"), client.last_contact.strftime("%Y-%m-%d %H:%M"))
     
     console.print(table)
 
@@ -81,12 +72,24 @@ def display_contracts_list():
         return
     
     table = Table(title="Contracts List", box=box.ROUNDED)
-    table.add_column("ID", style="cyan", no_wrap=True)
-    table.add_column("Client ID", style="magenta")
-    table.add_column("Details", style="green")
+    table.add_column("ID", style="blue", no_wrap=True)
+    table.add_column("Client Name", style="magenta")
+    table.add_column("Client contact", style="purple")
+    table.add_column("Sales contact", style="cyan")
+    table.add_column("Total amount", style="green")
+    table.add_column("Remaining amount", style="green")
+    table.add_column("Status", style="red")
+    table.add_column("Creation date", style="bright_blue")
     
     for contract in contracts:
-        table.add_row(str(contract.id), str(contract.client_id), contract.details)
+        client = db.query(Client).filter(Client.client_id == contract.client_id).first()
+        sales_contact = db.query(User).filter(User.user_id == contract.sales_contact_id).first()
+        is_signed = "Signed" if contract.is_signed else "Pending"
+        table.add_row(
+            str(contract.contract_id), client.full_name, (f"{client.email}, {client.phone}"),
+            (f"{sales_contact.first_name} {sales_contact.last_name}"),
+            str(contract.total_amount), str(contract.remaining_amount),
+            is_signed, contract.date_created.strftime("%Y-%m-%d %H:%M"))
     
     console.print(table)
 
@@ -99,12 +102,30 @@ def display_events_list():
         console.print("[red]No events found.[/red]")
         return
     
-    table = Table(title="Events List", box=box.ROUNDED)
-    table.add_column("ID", style="cyan", no_wrap=True)
-    table.add_column("Name", style="magenta")
-    table.add_column("Date", style="green")
-    
+    console.print(Panel("Events List", title="General Command", box=box.ROUNDED))
     for event in events:
-        table.add_row(str(event.id), event.name, str(event.date))
+        client = db.query(Client).filter(Client.client_id == event.client_id).first()
+        support_contact = db.query(User).filter(User.user_id == event.support_contact_id).first()
+
+        table = Table(title=event.event_name, title_style="black on white", box=box.ROUNDED)
+        table.add_column("Event ID", style="blue", no_wrap=True)
+        table.add_column("Contract ID", style="blue")
+        table.add_column("Client name", style="magenta")
+        table.add_column("Client contact", style="purple")
+        table.add_column("Start date", style="bright_blue")
+        table.add_column("End date", style="bright_blue")
+        table.add_column("Support contact", style="cyan")
+        table.add_column("Location", style="bright_red")
+        table.add_column("Attendees count", style="green")
+        table.add_column("Notes", style="yellow")
+
+        table.add_row(
+            str(event.event_id), str(event.contract_id), client.full_name,
+            (f"{client.email}, {client.phone}"), 
+            event.event_start_date.strftime("%Y-%m-%d %H:%M"),
+            event.event_end_date.strftime("%Y-%m-%d %H:%M"),
+            f"{support_contact.first_name} {support_contact.last_name}",
+            event.location, str(event.attendees_count), event.notes or "N/A"
+        )
     
-    console.print(table)
+        console.print(table)
