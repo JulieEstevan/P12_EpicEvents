@@ -11,6 +11,7 @@ from utils import token, permissions
 init_sentry()
 # Create a Typer application instance
 app = typer.Typer()
+# Create a console instance for rich output
 console = Console()
 
 # ------ GENERAL COMMANDS -------
@@ -18,17 +19,12 @@ console = Console()
 @app.command()
 def log_in():
     """Log in an existing user."""
-    if token.TOKEN_FILE.exists() and token.load_token():
-        console.print("[red]You are already logged in. Please log out first.[/red]")
-        sentry_sdk.capture_message("User attempted to log in while already logged in.", level='warning')
-        raise typer.Exit()
     general.log_in()
 
 @app.command()
 def log_out():
     """Log out the current user."""
-    if not token.is_logged_in():
-        general.log_out()
+    general.log_out()
 
 @app.command()
 def display_lists():

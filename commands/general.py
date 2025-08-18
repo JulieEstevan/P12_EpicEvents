@@ -4,13 +4,14 @@ from rich.panel import Panel
 from rich.table import Table
 from rich import box
 from getpass_asterisk.getpass_asterisk import getpass_asterisk as getpass
+import sentry_sdk
 
 from database.database import get_db
 from models.user import User
 from models.client import Client
 from models.contract import Contract
 from models.event import Event
-from utils.token import create_token, clear_token
+from utils.token import create_token, clear_token, is_logged_in
 
 
 console = Console()
@@ -18,20 +19,47 @@ console = Console()
 def log_in() -> None:
     """Log in an existing user."""
     console.print(Panel("Log In", title="User Command", box=box.ROUNDED))
+
+    # Check if user is already logged in
+    if is_logged_in():
+        console.print("[red]You are already logged in. Please log out first.[/red]")
+        sentry_sdk.capture_message("User attempted to log in while already logged in.", level='warning')
+        return
+    
+    # Prompt for user credentials
+    console.print("[bold yellow]Please enter your login credentials[/bold yellow]")
     email = Prompt.ask("[bold yellow]Email[/bold yellow]").strip().lower()
     password = getpass("Password: ")
-
+    # Validate input
+    if not email or not password:
+        console.print("[red]Error:[/red] Email and password cannot be empty.")
+        return
+    
+    # Fetch user from the database
     db = next(get_db())
     user = db.query(User).filter(User.email == email).first()
     
+    # Validate user credentials
     if not user or not user.verify_password(password):
         console.print("[red]Error:[/red] Invalid email or password.")
+        sentry_sdk.capture_message(f"Login failed (email : {email})", level='warning')
         return None
+    
+    # Create a token for the user
     create_token(user)
     console.print(f"[green]Welcome back, {user.first_name} {user.last_name}![/green]")
 
 def log_out() -> None:
     """Log out the current user."""
+    console.print(Panel("Log Out", title="User Command", box=box.ROUNDED))
+
+    # Check if user is logged in
+    if not is_logged_in():
+        console.print("[red]You are not logged in.[/red]")
+        return
+    
+    # Clear the token
+    console.print("[bold yellow]Logging out...[/bold yellow]")
     clear_token()
     console.print("[green]You have been logged out successfully.[/green]")
 

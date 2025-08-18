@@ -28,7 +28,7 @@ class User(Base):
     last_name = Column(String(50), nullable=False)
     email = Column(String(120), unique=True, nullable=False)
     phone = Column(String(20), unique=True, nullable=False)
-    hashed_password = Column(String(128), nullable=False)
+    hashed_password = Column(String(500), nullable=False)
     role = Column(SQLAlchemyEnum(UserRole), nullable=False)
 
     # Relations
@@ -59,7 +59,7 @@ class User(Base):
     def validate_name_length(self, key, value):
         return validate_string_length(value, key, 50)
 
-    @validates("phone_number")
+    @validates("phone")
     def validate_phone(self, key, number):
         return validate_phone_number(number)
     
