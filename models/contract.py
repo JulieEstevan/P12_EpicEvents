@@ -30,7 +30,7 @@ class Contract(Base):
     @validates("total_amount", "remaining_amount")
     def validate_amounts(self, key, value):
         return validate_positive_amount(value, key)
-    
+
     # Representation method
     def __repr__(self):
         status = "Signed" if self.is_signed is True else "Pending"

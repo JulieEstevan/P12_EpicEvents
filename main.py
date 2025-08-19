@@ -16,21 +16,25 @@ console = Console()
 
 # ------ GENERAL COMMANDS -------
 
+
 @app.command()
 def log_in():
     """Log in an existing user."""
     general.log_in()
+
 
 @app.command()
 def log_out():
     """Log out the current user."""
     general.log_out()
 
+
 @app.command()
 def display_lists():
     """Display the list of clients, contracts, or events based on user choice, if a user is connected."""
     if not token.is_logged_in():
-        pass
+        console.print("[red]You must be logged in to display lists.[/red]")
+        raise typer.Exit()
     choice = Prompt.ask(
         "Which list would you like to display?",
         choices=["clients", "contracts", "events"],
@@ -45,12 +49,14 @@ def display_lists():
 
 # ------ MANAGEMENT COMMANDS -------
 
+
 @app.command()
 def create_employee():
     """Create a new employee."""
     if not permissions.check_permission_and_login("create_employee"):
         raise typer.Exit()
     management.ManagementCommand.create_employee()
+
 
 @app.command()
 def update_employee():
@@ -59,12 +65,14 @@ def update_employee():
         raise typer.Exit()
     management.ManagementCommand.update_employee()
 
+
 @app.command()
 def delete_employee():
     """Delete an existing employee."""
     if not permissions.check_permission_and_login("delete_employee"):
         raise typer.Exit()
     management.ManagementCommand.delete_employee()
+
 
 @app.command()
 def display_employees():
@@ -73,12 +81,14 @@ def display_employees():
         raise typer.Exit()
     management.ManagementCommand.display_employees()
 
+
 @app.command()
 def create_contract():
     """Create a new contract."""
     if not permissions.check_permission_and_login("create_contract"):
         raise typer.Exit()
     management.ManagementCommand.create_contract()
+
 
 @app.command()
 def update_contract():
@@ -87,12 +97,14 @@ def update_contract():
         raise typer.Exit()
     management.ManagementCommand.update_contract()
 
+
 @app.command()
 def display_events_with_no_support():
     """Display events with no support contact."""
     if not permissions.check_permission_and_login("events_with_no_support_list"):
         raise typer.Exit()
     management.ManagementCommand.display_events_with_no_support()
+
 
 @app.command()
 def update_event_support():
@@ -102,12 +114,15 @@ def update_event_support():
     management.ManagementCommand.update_event()
 
 # ------ SALES COMMANDS -------
+
+
 @app.command()
 def create_client():
     """Create a new client."""
     if not permissions.check_permission_and_login("create_client"):
         raise typer.Exit()
     sales.SalesCommand.create_client()
+
 
 @app.command()
 def update_self_client():
@@ -116,6 +131,7 @@ def update_self_client():
         raise typer.Exit()
     sales.SalesCommand.update_client()
 
+
 @app.command()
 def display_self_contracts():
     """Display contracts for current user."""
@@ -123,12 +139,14 @@ def display_self_contracts():
         raise typer.Exit()
     sales.SalesCommand.display_contracts_list()
 
+
 @app.command()
 def update_self_contract():
     """Update an existing contract linked to current user."""
     if not permissions.check_permission_and_login("update_self_contract"):
         raise typer.Exit()
     sales.SalesCommand.update_contract()
+
 
 @app.command()
 def create_event():
@@ -138,6 +156,8 @@ def create_event():
     sales.SalesCommand.create_event()
 
 # ------ SUPPORT COMMANDS -------
+
+
 @app.command()
 def display_self_events():
     """Display events linked to current user."""
@@ -145,12 +165,14 @@ def display_self_events():
         raise typer.Exit()
     support.SupportCommand.display_events_list()
 
+
 @app.command()
 def update_self_event():
     """Update an existing event linked to current user."""
     if not permissions.check_permission_and_login("update_self_event"):
         raise typer.Exit()
     support.SupportCommand.update_event()
+
 
 if __name__ == "__main__":
     try:

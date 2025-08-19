@@ -4,6 +4,7 @@ from rich.panel import Panel
 from rich.table import Table
 from rich import box
 from sqlalchemy.exc import IntegrityError
+from datetime import datetime
 import sentry_sdk
 
 from models.user import User
@@ -23,11 +24,11 @@ from utils.validators import (
 
 console = Console()
 
+
 class SalesCommand:
     def create_client():
         """Create a new client."""
         db = next(get_db())
-
         console.print(Panel("Create a New Client", title="Sales Command", box=box.ROUNDED))
 
         # Get current user and sales contact ID
@@ -35,7 +36,6 @@ class SalesCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        
         print(f"Current Sales Contact: {current_user.first_name} {current_user.last_name}")
 
         # Prompt for client details
@@ -59,7 +59,9 @@ class SalesCommand:
             db.add(new_client)
             db.commit()
             console.print(f"[green]Client {new_client.full_name} created successfully![/green]")
-            sentry_sdk.capture_message(f"Client {new_client.full_name} created by {current_user.first_name} {current_user.last_name}")
+            sentry_sdk.capture_message(
+                f"Client {new_client.full_name} created by "
+                f"{current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
@@ -67,7 +69,6 @@ class SalesCommand:
     def update_client():
         """Update an existing client linked to current user."""
         db = next(get_db())
-
         console.print(Panel("Update an Existing Client", title="Sales Command", box=box.ROUNDED))
 
         # Get current user and sales contact ID
@@ -75,15 +76,17 @@ class SalesCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        
-        
         print(f"Current Sales Contact: {current_user.first_name} {current_user.last_name}")
 
         # Prompt for client ID
-        client_id = Prompt.ask("Enter Client ID to update")
-        client = db.query(Client).filter(Client.client_id == client_id, Client.sales_contact_id == current_user.user_id).first()
+        client_id = prompt_required_input("Client ID", validate_positive_integer, "client_id", 0)
+        client = db.query(Client).filter(
+            Client.client_id == client_id,
+            Client.sales_contact_id == current_user.user_id).first()
         if not client:
-            console.print(f"[red]Error:[/red] Client with ID {client_id} not found or you do not have permission to update it.")
+            console.print(
+                f"[red]Error:[/red] Client with ID {client_id} "
+                f"not found or you do not have permission to update it.")
             return
         print(f"Updating client: {client.full_name}")
 
@@ -106,15 +109,16 @@ class SalesCommand:
         try:
             db.commit()
             console.print(f"[green]Client {client.full_name} updated successfully![/green]")
-            sentry_sdk.capture_message(f"Client {client.full_name} updated by {current_user.first_name} {current_user.last_name}")
+            sentry_sdk.capture_message(
+                f"Client {client.full_name} updated by "
+                f"{current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
-    
+
     def display_contracts_list():
         """Display contracts linked to the current user."""
         db = next(get_db())
-
         console.print(Panel("Contracts List", title="Sales Command", box=box.ROUNDED))
 
         # Get current user and sales contact ID
@@ -122,7 +126,6 @@ class SalesCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        
         print(f"Current Sales Contact: {current_user.first_name} {current_user.last_name}")
 
         # Query contracts for the current sales contact
@@ -155,13 +158,12 @@ class SalesCommand:
                 )
             else:
                 print(f"[red]Error:[/red] No client found for contract ID {contract.contract_id}.")
-        
+
         console.print(table)
-    
+
     def update_contract():
         """Update an existing contract linked to current user."""
         db = next(get_db())
-
         console.print(Panel("Update an Existing Contract", title="Sales Command", box=box.ROUNDED))
 
         # Get current user and sales contact ID
@@ -169,14 +171,17 @@ class SalesCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        
         print(f"Current Sales Contact: {current_user.first_name} {current_user.last_name}")
 
         # Prompt for contract ID
-        contract_id = Prompt.ask("Enter Contract ID to update")
-        contract = db.query(Contract).filter(Contract.contract_id == contract_id, Contract.sales_contact_id == current_user.user_id).first()
+        contract_id = prompt_required_input("Contract ID", validate_positive_integer, "contract_id", 0)
+        contract = db.query(Contract).filter(
+            Contract.contract_id == contract_id,
+            Contract.sales_contact_id == current_user.user_id).first()
         if not contract:
-            console.print(f"[red]Error:[/red] Contract with ID {contract_id} not found or you do not have permission to update it.")
+            console.print(
+                f"[red]Error:[/red] Contract with ID {contract_id} "
+                f"not found or you do not have permission to update it.")
             return
         client = db.query(Client).filter(Client.client_id == contract.client_id).first()
         print(f"Updating contract for client: {client.full_name}")
@@ -205,16 +210,19 @@ class SalesCommand:
         # Save to database
         try:
             db.commit()
-            console.print(f"[green]Contract {contract.contract_id} for client {client.full_name} updated successfully![/green]")
-            sentry_sdk.capture_message(f"Contract (ID : {contract.contract_id}) for client {client.full_name} updated by {current_user.first_name} {current_user.last_name}")
+            console.print(
+                f"[green]Contract {contract.contract_id} for client "
+                f"{client.full_name} updated successfully![/green]")
+            sentry_sdk.capture_message(
+                f"Contract (ID : {contract.contract_id}) for client "
+                f"{client.full_name} updated by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")
-    
+
     def create_event():
         """Create a new event linked to a client of the current user."""
         db = next(get_db())
-
         console.print(Panel("Create a New Event", title="Sales Command", box=box.ROUNDED))
 
         # Get current user and sales contact ID
@@ -222,23 +230,26 @@ class SalesCommand:
         if not current_user:
             console.print("[red]Error:[/red] No user is currently logged in.")
             return
-        
         print(f"Current Sales Contact: {current_user.first_name} {current_user.last_name}")
 
         # Prompt for client ID
-        client_id = Prompt.ask("Client ID")
-        client = db.query(Client).filter(Client.client_id == client_id, Client.sales_contact_id == current_user.user_id).first()
+        client_id = prompt_required_input("Client ID", validate_positive_integer, "client_id", 0)
+        client = db.query(Client).filter(
+            Client.client_id == client_id,
+            Client.sales_contact_id == current_user.user_id).first()
         if not client:
-            console.print(f"[red]Error:[/red] Client with ID {client_id} not found or you do not have permission to create an event for it.")
+            console.print(
+                f"[red]Error:[/red] Client with ID {client_id} "
+                f"not found or you do not have permission to create an event for it.")
             return
         print(f"Creating event for client: {client.full_name}")
 
         # Prompt for event details
         event_name = prompt_required_input("Event Name", validate_string_length, "event_name", 100)
-        event_start_date = Prompt.ask("Event Start Date (YYYY-MM-DD)")
-        event_end_date = Prompt.ask("Event End Date (YYYY-MM-DD)")
         location = prompt_required_input("Location", validate_string_length, "location", 200)
         attendees_count = prompt_required_input("Attendees Count", validate_positive_integer, "attendees_count", 0)
+        event_start_date = Prompt.ask("Event Start Date (YYYY-MM-DD)")
+        event_end_date = Prompt.ask("Event End Date (YYYY-MM-DD)")
         notes = Prompt.ask("Notes", default="")
         if len(notes) > 1000:
             console.print("[red]Error:[/red] Notes cannot exceed 1000 characters.")
@@ -258,8 +269,8 @@ class SalesCommand:
         # Create event instance
         new_event = Event(
             event_name=event_name.strip(),
-            event_start_date=event_start_date,
-            event_end_date=event_end_date,
+            event_start_date=datetime.strptime(event_start_date, "%Y-%m-%d").date(),
+            event_end_date=datetime.strptime(event_end_date, "%Y-%m-%d").date(),
             location=location.strip(),
             attendees_count=attendees_count,
             notes=notes.strip(),
@@ -273,7 +284,9 @@ class SalesCommand:
             db.add(new_event)
             db.commit()
             console.print(f"[green]Event '{event_name}' for client {client.full_name} created successfully ![/green]")
-            sentry_sdk.capture_message(f"New event '{event_name}' for client {client.full_name} created by {current_user.first_name} {current_user.last_name}")
+            sentry_sdk.capture_message(
+                f"New event '{event_name}' for client {client.full_name} "
+                f"created by {current_user.first_name} {current_user.last_name}")
         except IntegrityError as e:
             db.rollback()
             console.print(f"[red]Error:[/red] {e.orig}")

@@ -30,6 +30,7 @@ if not DATABASE_URL:
 # Sentry
 SENTRY_DSN: str = os.getenv("SENTRY_DSN")
 
+
 def init_sentry():
     """Initialize Sentry for error tracking."""
     if SENTRY_DSN:
@@ -42,6 +43,7 @@ def init_sentry():
         )
     else:
         print("SENTRY_DSN is not set. Sentry will not be initialized.")
+
 
 # Token
 TOKEN_FILE = Path(token_path).expanduser()

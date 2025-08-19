@@ -21,7 +21,7 @@ class Event(Base):
     # Foreign keys
     client_id = Column(Integer, ForeignKey("clients.client_id"), nullable=False)
     contract_id = Column(Integer, ForeignKey("contracts.contract_id"), nullable=False)
-    support_contact_id = Column(Integer, ForeignKey("users.user_id"), nullable=False)
+    support_contact_id = Column(Integer, ForeignKey("users.user_id"))
 
     # Relations
     client = relationship("Client", back_populates="events")
@@ -44,7 +44,7 @@ class Event(Base):
     @validates("attendees_count")
     def validate_attendees_count(self, key, value):
         return validate_positive_integer(value, key)
-    
+
     # Representation method
     def __repr__(self):
         return f"<Event {self.event_id}: {self.event_name} for {self.client.full_name}>"

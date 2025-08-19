@@ -28,18 +28,18 @@ class Client(Base):
     contracts = relationship("Contract", back_populates="client")
 
     # Validation methods
-    @validates("name")
+    @validates("full_name")
     def validate_full_name_length(self, key, value):
         return validate_string_length(value, key, 100)
 
     @validates("email")
     def validate_email_address(self, key, address):
         return validate_email(address).strip().lower()
-    
+
     @validates("phone")
     def validate_phone_number(self, key, value):
         return validate_phone_number(value)
-    
+
     @validates("company_name")
     def validate_company_name_length(self, key, value):
         return validate_string_length(value, key, 100)
@@ -47,4 +47,3 @@ class Client(Base):
     # Representation method
     def __repr__(self):
         return f"<Client {self.full_name} from {self.company_name}>"
-    

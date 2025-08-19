@@ -18,6 +18,7 @@ class UserRole(str, Enum):
     SUPPORT = "SUPPORT"
     MANAGEMENT = "MANAGEMENT"
 
+
 class User(Base):
     """User model representing a user in the system."""
 
@@ -49,7 +50,7 @@ class User(Base):
             return ph.verify(self.hashed_password, password)
         except argon2.exceptions.VerifyMismatchError:
             return False
-    
+
     # Validation methods
     @validates("email")
     def validate_email_address(self, key, address):
@@ -62,7 +63,7 @@ class User(Base):
     @validates("phone")
     def validate_phone(self, key, number):
         return validate_phone_number(number)
-    
+
     # Representation method
     def __repr__(self):
         return (
